@@ -174,7 +174,7 @@ app.get('/api/projects', async (req, res) => {
   const cat = str(req.query.category).trim();
   let query = supabase.from('projects').select('*').order('sort_order', { ascending: false }).order('created_at', { ascending: false });
   const { data, error } = await query;
-  if (error) return res.status(500).json({ error: 'query_failed' });
+  if (error) { console.error('[db] query_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'query_failed' }); }
   let rows = data.map(serializeProject);
   if (cat && cat !== 'all') {
     rows = rows.filter(p => String(p.category || '').split(',').map(s => s.trim()).indexOf(cat) > -1);
@@ -192,7 +192,7 @@ app.get('/api/stories', async (req, res) => {
   const cat = str(req.query.category).trim();
   const { data, error } = await supabase.from('stories').select('*').eq('published', true)
     .order('sort_order', { ascending: false }).order('created_at', { ascending: false });
-  if (error) return res.status(500).json({ error: 'query_failed' });
+  if (error) { console.error('[db] query_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'query_failed' }); }
   let rows = data;
   if (cat && cat !== 'all') rows = rows.filter(s => String(s.category || '').trim() === cat);
   res.json({ stories: rows });
@@ -201,7 +201,7 @@ app.get('/api/stories', async (req, res) => {
 /* ========== PUBLIC: site settings (homepage stats) ========== */
 app.get('/api/settings', async (req, res) => {
   const { data, error } = await supabase.from('settings').select('key,value');
-  if (error) return res.status(500).json({ error: 'query_failed' });
+  if (error) { console.error('[db] query_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'query_failed' }); }
   const out = {};
   data.forEach(r => { out[r.key] = r.value; });
   res.json(out);
@@ -224,20 +224,20 @@ app.get('/api/admin/leads', requireAdmin, async (req, res) => {
     query = query.or(`name.ilike.%${safe}%,phone.ilike.%${safe}%,email.ilike.%${safe}%,city.ilike.%${safe}%,message.ilike.%${safe}%`);
   }
   const { data, error } = await query;
-  if (error) return res.status(500).json({ error: 'query_failed' });
+  if (error) { console.error('[db] query_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'query_failed' }); }
   res.json({ leads: data });
 });
 
 app.delete('/api/admin/leads/:id', requireAdmin, async (req, res) => {
   const { error } = await supabase.from('leads').delete().eq('id', req.params.id);
-  if (error) return res.status(500).json({ error: 'delete_failed' });
+  if (error) { console.error('[db] delete_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'delete_failed' }); }
   res.json({ ok: true });
 });
 
 /* ---------- dashboard stats ---------- */
 app.get('/api/admin/stats', requireAdmin, async (req, res) => {
   const { data, error } = await supabase.from('leads').select('created_at,service');
-  if (error) return res.status(500).json({ error: 'query_failed' });
+  if (error) { console.error('[db] query_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'query_failed' }); }
   const now = new Date();
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -263,7 +263,7 @@ app.get('/api/admin/analytics', requireAdmin, async (req, res) => {
   const { data, error } = await supabase.from('analytics_events')
     .select('created_at,session_id,event_type,page,target,device,referrer_source,duration_ms')
     .order('created_at', { ascending: false }).limit(20000);
-  if (error) return res.status(500).json({ error: 'query_failed' });
+  if (error) { console.error('[db] query_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'query_failed' }); }
 
   const tally = (rows, pick, fallback) => {
     const m = {};
@@ -337,12 +337,12 @@ app.post('/api/admin/projects', requireAdmin, async (req, res) => {
 });
 app.put('/api/admin/projects/:id', requireAdmin, async (req, res) => {
   const { error } = await supabase.from('projects').update(projectFields(req.body || {})).eq('id', Number(req.params.id));
-  if (error) return res.status(500).json({ error: 'update_failed' });
+  if (error) { console.error('[db] update_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'update_failed' }); }
   res.json({ ok: true });
 });
 app.delete('/api/admin/projects/:id', requireAdmin, async (req, res) => {
   const { error } = await supabase.from('projects').delete().eq('id', Number(req.params.id));
-  if (error) return res.status(500).json({ error: 'delete_failed' });
+  if (error) { console.error('[db] delete_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'delete_failed' }); }
   res.json({ ok: true });
 });
 
@@ -350,7 +350,7 @@ app.delete('/api/admin/projects/:id', requireAdmin, async (req, res) => {
 app.get('/api/admin/stories', requireAdmin, async (req, res) => {
   const { data, error } = await supabase.from('stories').select('*')
     .order('sort_order', { ascending: false }).order('created_at', { ascending: false });
-  if (error) return res.status(500).json({ error: 'query_failed' });
+  if (error) { console.error('[db] query_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'query_failed' }); }
   res.json({ stories: data });
 });
 function storyFields(b) {
@@ -370,12 +370,12 @@ app.post('/api/admin/stories', requireAdmin, async (req, res) => {
 });
 app.put('/api/admin/stories/:id', requireAdmin, async (req, res) => {
   const { error } = await supabase.from('stories').update(storyFields(req.body || {})).eq('id', Number(req.params.id));
-  if (error) return res.status(500).json({ error: 'update_failed' });
+  if (error) { console.error('[db] update_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'update_failed' }); }
   res.json({ ok: true });
 });
 app.delete('/api/admin/stories/:id', requireAdmin, async (req, res) => {
   const { error } = await supabase.from('stories').delete().eq('id', Number(req.params.id));
-  if (error) return res.status(500).json({ error: 'delete_failed' });
+  if (error) { console.error('[db] delete_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'delete_failed' }); }
   res.json({ ok: true });
 });
 
@@ -385,7 +385,7 @@ app.put('/api/admin/settings', requireAdmin, async (req, res) => {
   const rows = Object.keys(b).map(k => ({ key: k, value: str(b[k]) }));
   if (!rows.length) return res.json({ ok: true });
   const { error } = await supabase.from('settings').upsert(rows, { onConflict: 'key' });
-  if (error) return res.status(500).json({ error: 'save_failed' });
+  if (error) { console.error('[db] save_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'save_failed' }); }
   res.json({ ok: true });
 });
 
@@ -433,7 +433,7 @@ function readFileMeta(page) {
 
 app.get('/api/admin/page-meta', requireAdmin, async (req, res) => {
   const { data, error } = await supabase.from('page_meta').select('page,title,description');
-  if (error) return res.status(500).json({ error: 'query_failed' });
+  if (error) { console.error('[db] query_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'query_failed' }); }
   const byPage = {};
   data.forEach(r => { byPage[r.page] = r; });
   res.json({
@@ -461,11 +461,11 @@ app.put('/api/admin/page-meta', requireAdmin, async (req, res) => {
   });
   if (toDelete.length) {
     const { error } = await supabase.from('page_meta').delete().in('page', toDelete);
-    if (error) return res.status(500).json({ error: 'save_failed' });
+    if (error) { console.error('[db] save_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'save_failed' }); }
   }
   if (toSave.length) {
     const { error } = await supabase.from('page_meta').upsert(toSave, { onConflict: 'page' });
-    if (error) return res.status(500).json({ error: 'save_failed' });
+    if (error) { console.error('[db] save_failed', req.method, req.path, error.message || error); return res.status(500).json({ error: 'save_failed' }); }
   }
   res.json({ ok: true });
 });
